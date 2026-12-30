@@ -368,7 +368,8 @@ object SwipeDecoder {
 
     /** Words for a finished swipe, best first. Empty while the first engine of this keyboard is still loading. */
     @Synchronized
-    fun decode(pointers: InputPointers, keyboard: Keyboard, count: Int): List<Pair<String, Float>> {
+    fun decode(pointers: InputPointers, keyboard: Keyboard, count: Int,
+               blocked: (String) -> Boolean = { false }): List<Pair<String, Float>> {
         val area = Area(keyboard)
         val engine = engines[area.id] ?: return emptyList()
         val x = pointers.xCoordinates
@@ -386,6 +387,7 @@ object SwipeDecoder {
             val result = String(engine.backend.decode(engine.handle, points, area.height.toFloat() / area.width, count))
             return result.split('\n').filter { it.isNotEmpty() }
                 .map { it.substringBefore('\t') to it.substringAfter('\t').toFloat() }
+                .filterNot { blocked(it.first) } // word by word, a phrase is never on the list as a whole
         }
         val start = System.nanoTime()
         val result = phrase(pointers, keyboard, area, ::part) ?: part(0, pointers.pointerSize - 1)

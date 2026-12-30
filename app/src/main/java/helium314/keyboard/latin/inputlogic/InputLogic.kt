@@ -933,7 +933,11 @@ class InputLogic(
                 inputTransaction.setDidAffectContents()
             }
             KeyCode.MULTIPLE_CODE_POINTS -> mWordComposer.applyProcessedEvent(event, true)
-            KeyCode.CLIPBOARD_SELECT_ALL -> mConnection.selectAll()
+            KeyCode.CLIPBOARD_SELECT_ALL -> {
+                // posted late, so the strip update that follows the new selection does not replace the buttons
+                if (mConnection.selectAll()) mLatinIME.mHandler.postDelayed({ mLatinIME.showSelectionActions() }, 150)
+                else mLatinIME.removeExternalSuggestions()
+            }
             KeyCode.CLIPBOARD_SELECT_WORD -> {
                 val sp = inputTransaction.settingsValues.mSpacingAndPunctuations
                 // any script, so text typed with another layout is selected too (not for languages without spaces: no word borders)

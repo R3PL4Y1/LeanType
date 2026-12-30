@@ -683,7 +683,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val results = SuggestionResults(SuggestedWords.MAX_SUGGESTIONS, ngramContext.isBeginningOfSentenceContext, false)
         val locale = mDictionaryFacilitator.mainLocale
         val source = object : Dictionary.PhonyDictionary(Dictionary.TYPE_MAIN, locale) {}
-        for ((word, nats) in SwipeDecoder.decode(pointers, keyboard, SuggestedWords.MAX_SUGGESTIONS)) {
+        for ((word, nats) in SwipeDecoder.decode(pointers, keyboard, SuggestedWords.MAX_SUGGESTIONS,
+            mDictionaryFacilitator::isBlacklisted)) {
             results.add(SuggestedWordInfo(word, "", swipeScore(nats), SuggestedWordInfo.KIND_CORRECTION,
                 source, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
         }

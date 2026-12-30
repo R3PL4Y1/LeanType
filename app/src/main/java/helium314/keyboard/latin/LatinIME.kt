@@ -2054,6 +2054,31 @@ class LatinIME : InputMethodService(),
         return false
     }
 
+    /** Copy, cut and paste in the strip after "select all": a keyboard can't open the app's own selection menu. */
+    fun showSelectionActions() {
+        val strip = suggestionStripView ?: return
+        val textColor = settings.current.mColors.get(ColorType.KEY_TEXT)
+        val padding = (16 * resources.displayMetrics.density).toInt()
+        val row = android.widget.LinearLayout(strip.context)
+        listOf(
+            android.R.string.copy to KeyCode.CLIPBOARD_COPY,
+            android.R.string.cut to KeyCode.CLIPBOARD_CUT,
+            android.R.string.paste to KeyCode.CLIPBOARD_PASTE,
+        ).forEach { (label, code) ->
+            row.addView(android.widget.TextView(strip.context).apply {
+                setText(label)
+                setTextColor(textColor)
+                gravity = android.view.Gravity.CENTER
+                setPadding(padding, 0, padding, 0)
+                setOnClickListener {
+                    removeExternalSuggestions()
+                    mKeyboardActionListener.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+                }
+            }, android.widget.LinearLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        strip.setExternalSuggestionView(row, true)
+    }
+
     fun tryShowClipboardSuggestion(): Boolean {
         val strip = suggestionStripView ?: return false
         val clipboardView = clipboardHistoryManager.getClipboardSuggestionView(currentInputEditorInfo, strip)

@@ -1202,8 +1202,9 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
         }
     }
 
-    fun selectAll() {
-        if (!isConnected()) return
+    /** True if the text was asked to be selected, false if the call removed the selection or failed. */
+    fun selectAll(): Boolean {
+        if (!isConnected()) return false
 
         try {
             if (mExpectedSelStart != mExpectedSelEnd &&
@@ -1213,10 +1214,12 @@ class RichInputConnection(private val mParent: InputMethodService) : PrivateComm
                 mIC?.setSelection(mExpectedSelEnd, mExpectedSelEnd)
             } else {
                 mIC?.performContextMenuAction(android.R.id.selectAll)
+                return true
             }
         } catch (e: Exception) {
             Log.w(TAG, "selectAll threw in host app", e)
         }
+        return false
     }
 
     fun selectWord(spacingAndPunctuations: SpacingAndPunctuations, script: String) {
