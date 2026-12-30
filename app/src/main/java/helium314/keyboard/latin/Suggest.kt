@@ -557,7 +557,8 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // filter out blacklisted words
         suggestionResults.removeAll { mDictionaryFacilitator.isBlacklisted(it.mWord) }
         // ponytail: filter out multi-word suggestions if enabled
-        if (Settings.getValues().mDisableMultiWordSuggestions) {
+        // a phrase swiped through the space bar is asked for, so it is kept
+        if (Settings.getValues().mDisableMultiWordSuggestions && !settingsValuesForSuggestion.mSpaceAwareGesture) {
             suggestionResults.removeAll { it.mWord.contains(' ') }
         }
         if (!Settings.getValues().mSuggestEmojis) {

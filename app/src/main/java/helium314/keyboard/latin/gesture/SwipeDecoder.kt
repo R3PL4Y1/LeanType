@@ -10,6 +10,7 @@ import androidx.core.os.UserManagerCompat
 import helium314.keyboard.latin.BuildConfig
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.latin.DictionaryFacilitator
+import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.dictionary.DictionaryFactory
@@ -373,19 +374,52 @@ object SwipeDecoder {
         val x = pointers.xCoordinates
         val y = pointers.yCoordinates
         val times = pointers.times
-        val points = FloatArray(pointers.pointerSize * 3) {
-            val i = it / 3
-            when (it % 3) {
-                0 -> (x[i] - area.left).toFloat() / area.width
-                1 -> (y[i] - area.top).toFloat() / area.height
-                else -> (times[i] - times[0]).toFloat()
+        fun part(from: Int, to: Int): List<Pair<String, Float>> {
+            val points = FloatArray((to - from + 1) * 3) {
+                val i = from + it / 3
+                when (it % 3) {
+                    0 -> (x[i] - area.left).toFloat() / area.width
+                    1 -> (y[i] - area.top).toFloat() / area.height
+                    else -> (times[i] - times[from]).toFloat()
+                }
             }
+            val result = String(engine.backend.decode(engine.handle, points, area.height.toFloat() / area.width, count))
+            return result.split('\n').filter { it.isNotEmpty() }
+                .map { it.substringBefore('\t') to it.substringAfter('\t').toFloat() }
         }
         val start = System.nanoTime()
-        val result = String(engine.backend.decode(engine.handle, points, area.height.toFloat() / area.width, count))
+        val result = phrase(pointers, keyboard, area, ::part) ?: part(0, pointers.pointerSize - 1)
         Log.i(TAG, "decoded ${pointers.pointerSize} points with plugin in ${(System.nanoTime() - start) / 1_000_000} ms")
-        return result.split('\n').filter { it.isNotEmpty() }
-            .map { it.substringBefore('\t') to it.substringAfter('\t').toFloat() }
+        return result
+    }
+
+    // words of the runs that a space has already ended, their points do not change while the swipe goes on
+    private val doneRuns = LinkedHashMap<String, List<Pair<String, Float>>>()
+
+    /** With "Phrase gesture" on, every visit to the space bar ends a word. Null for a swipe of a single word. */
+    private fun phrase(
+        pointers: InputPointers, keyboard: Keyboard, area: Area, part: (Int, Int) -> List<Pair<String, Float>>
+    ): List<Pair<String, Float>>? {
+        if (!Settings.getValues().mSettingsValuesForSuggestion.mSpaceAwareGesture) return null
+        val space = keyboard.getKey(Constants.CODE_SPACE) ?: return null
+        val x = pointers.xCoordinates
+        val y = pointers.yCoordinates
+        val size = pointers.pointerSize
+        // the upper edge of the space bar is left out, a finger on the bottom row of letters may dip into it
+        val spaceArea = PhraseSwipe.Area(space.x.toFloat(), space.y + space.height * 0.2f,
+            (space.x + space.width).toFloat(), Float.MAX_VALUE)
+        val runs = PhraseSwipe.split(x, y, size, spaceArea) ?: return null
+        val keys = area.keys.associateBy { label(it.code, area.locale).toChar() }
+        val keyWidth = area.keys.first().width.toFloat()
+        val words = runs.map { run ->
+            val id = if (!run.beforeSpace) null else
+                "${area.id} ${run.start} ${(run.start..run.end).joinToString { "${x[it]},${y[it]}" }}"
+            id?.let { doneRuns[it] } ?: PhraseSwipe.decodeRun(x, y, run, keyWidth,
+                { char -> keys[char]?.let { it.x + it.width / 2f to it.y + it.height / 2f } }, part
+            ).also { if (id != null && it.isNotEmpty()) doneRuns[id] = it }
+        }
+        while (doneRuns.size > 20) doneRuns.remove(doneRuns.keys.first())
+        return PhraseSwipe.join(words)
     }
 
 }
