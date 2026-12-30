@@ -2,6 +2,9 @@
 
 Base: LeanType 4.4.7. Os mais novos ficam em cima.
 
+## Versão 4 (30/12/2026)
+- **Selecionar tudo:** os botões da barra do teclado (versão 3) foram retirados. Agora o teclado tenta abrir o balão Copiar/Colar/Recortar do próprio aplicativo, em cima do texto. Em teste: pode não funcionar em todo aplicativo.
+
 ## Versão 3 (30/12/2026)
 - **Selecionar tudo:** agora mostra Copiar, Recortar e Colar na barra de cima do teclado.
 - **Deslize até o espaço:** palavras bloqueadas também não aparecem no meio de uma frase deslizada.

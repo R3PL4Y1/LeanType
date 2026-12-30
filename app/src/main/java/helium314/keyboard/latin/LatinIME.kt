@@ -2054,29 +2054,21 @@ class LatinIME : InputMethodService(),
         return false
     }
 
-    /** Copy, cut and paste in the strip after "select all": a keyboard can't open the app's own selection menu. */
-    fun showSelectionActions() {
-        val strip = suggestionStripView ?: return
-        val textColor = settings.current.mColors.get(ColorType.KEY_TEXT)
-        val padding = (16 * resources.displayMetrics.density).toInt()
-        val row = android.widget.LinearLayout(strip.context)
-        listOf(
-            android.R.string.copy to KeyCode.CLIPBOARD_COPY,
-            android.R.string.cut to KeyCode.CLIPBOARD_CUT,
-            android.R.string.paste to KeyCode.CLIPBOARD_PASTE,
-        ).forEach { (label, code) ->
-            row.addView(android.widget.TextView(strip.context).apply {
-                setText(label)
-                setTextColor(textColor)
-                gravity = android.view.Gravity.CENTER
-                setPadding(padding, 0, padding, 0)
-                setOnClickListener {
-                    removeExternalSuggestions()
-                    mKeyboardActionListener.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
-                }
-            }, android.widget.LinearLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        }
-        strip.setExternalSuggestionView(row, true)
+    /**
+     * A keyboard has no command to open the app's own copy/cut/paste balloon. Holding the D-pad center key is a
+     * long click for a text field, which opens it on the current selection in standard Android fields.
+     */
+    fun openAppSelectionMenu() {
+        mHandler.postDelayed({
+            val ic = currentInputConnection ?: return@postDelayed
+            val downTime = android.os.SystemClock.uptimeMillis()
+            fun send(action: Int) = ic.sendKeyEvent(android.view.KeyEvent(downTime, android.os.SystemClock.uptimeMillis(),
+                action, android.view.KeyEvent.KEYCODE_DPAD_CENTER, 0, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                android.view.KeyEvent.FLAG_SOFT_KEYBOARD or android.view.KeyEvent.FLAG_KEEP_TOUCH_MODE))
+            send(android.view.KeyEvent.ACTION_DOWN)
+            mHandler.postDelayed({ send(android.view.KeyEvent.ACTION_UP) },
+                android.view.ViewConfiguration.getLongPressTimeout() + 150L)
+        }, 100)
     }
 
     fun tryShowClipboardSuggestion(): Boolean {
